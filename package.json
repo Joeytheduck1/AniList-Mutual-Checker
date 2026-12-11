@@ -1,0 +1,12 @@
+{
+  "name": "mutual-checker-for-anilist",
+  "private": true,
+  "description": "Mutual Checker for AniList: see who doesn't follow you back. Not affiliated with AniList.",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

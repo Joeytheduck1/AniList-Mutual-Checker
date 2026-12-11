@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mutual Checker for AniList</title>
+    <meta name="description" content="See who doesn't follow you back on AniList, and who you don't follow back. Free, no login, runs in your browser." />
+    <style>
+      /* Colours modelled on AniList's dark theme (same as AniManga Ranker) */
+      :root {
+        --bg: #0b1622;
+        --panel: #151f2e;
+        --panel-raised: #1f2b3d;
+        --panel-press: #24364d;
+        --line: #26334a;
+        --text: #9fadbd;
+        --text-strong: #edf1f5;
+        --text-dim: #728aa1;
+        --accent: #3db4f2;
+        --accent-hover: #2a9fdc;
+        --red: #e85d75;
+        --font: "Overpass", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg);
+        color: var(--text-strong);
+        font-family: var(--font);
+      }
+      .container {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+        padding: 20px 0;
+        box-sizing: border-box;
+      }
+      header {
+        text-align: center;
+        padding: 10px 20px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.8em;
+      }
+      header p {
+        margin: 6px 0 0;
+        color: var(--text);
+      }
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 0 20px;
+        box-sizing: border-box;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+      }
+      .search-form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        color: var(--text);
+      }
+      .auto-save-text {
+        color: var(--text-dim);
+        font-style: italic;
+      }
+      button {
+        background-color: var(--accent);
+        color: #fff;
+        font-family: var(--font);
+        font-weight: 600;
+        font-size: 1em;
+        border: none;
+        border-radius: 4px;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      button:hover {
+        background-color: var(--accent-hover);
+      }
+      button[disabled] {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.secondary {
+        background: var(--panel-raised);
+        color: var(--text-strong);
+      }
+      button.secondary:hover {
+        background: var(--panel-press);
+      }
+      button.link {
+        background: none;
+        color: var(--accent);
+        padding: 0;
+        font-weight: normal;
+      }
+      button.link:hover {
+        text-decoration: underline;
+      }
+      input[type="text"],
+      input[type="search"] {
+        background: var(--panel-raised);
+        color: var(--text-strong);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 7px 10px;
+        font-family: var(--font);
+        font-size: 16px; /* 16px stops phones zooming in on focus */
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* Progress */
+      .progress-area {
+        text-align: center;
+      }
+      #progressBar {
+        width: min(400px, 90%);
+        height: 14px;
+        accent-color: var(--accent);
+      }
+      #progressLabel {
+        font-size: 15px;
+        margin-top: 6px;
+      }
+      #progressEstimate,
+      .note {
+        font-size: 13px;
+        color: var(--text-dim);
+        margin-top: 4px;
+      }
+      .error {
+        color: var(--red);
+        text-align: center;
+      }
+
+      /* How it works */
+      .info-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 14px;
+      }
+      .info-grid .card {
+        margin: 0;
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .info-grid b {
+        color: var(--text-strong);
+      }
+
+      /* Results */
+      .profile {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .profile img {
+        width: 56px;
+        height: 56px;
+        border-radius: 6px;
+        object-fit: cover;
+        background: var(--panel-raised);
+      }
+      .profile .who {
+        flex: 1;
+        min-width: 160px;
+      }
+      .profile .name {
+        font-size: 1.3em;
+        font-weight: 700;
+      }
+      .profile .updated {
+        font-size: 13px;
+        color: var(--text-dim);
+        margin-top: 2px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .stat {
+        background: var(--panel-raised);
+        border-radius: 6px;
+        padding: 10px 6px;
+        text-align: center;
+      }
+      .stat .value {
+        font-size: 1.5em;
+        font-weight: 700;
+        color: var(--text-strong);
+      }
+      .stat .label {
+        font-size: 13px;
+        color: var(--text);
+      }
+      .stat.highlight .value {
+        color: var(--accent);
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .tab {
+        background: var(--panel-raised);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .tab:hover {
+        background: var(--panel-press);
+      }
+      .tab[aria-selected="true"] {
+        background: var(--accent);
+        color: #fff;
+      }
+      .tabs input[type="search"] {
+        margin-left: auto;
+        min-width: 0;
+        width: 200px;
+      }
+      .user-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        gap: 12px;
+      }
+      .user-card {
+        display: block;
+        background: var(--panel-raised);
+        border-radius: 6px;
+        overflow: hidden;
+        color: var(--text-strong);
+        transition: transform 0.05s, outline-color 0.15s;
+        outline: 2px solid transparent;
+      }
+      .user-card:hover {
+        text-decoration: none;
+        outline-color: var(--accent);
+      }
+      .user-card img {
+        width: 100%;
+        aspect-ratio: 1;
+        object-fit: cover;
+        display: block;
+        background: var(--panel-press);
+      }
+      .user-card span {
+        display: block;
+        padding: 6px 8px;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-align: center;
+      }
+      .empty {
+        color: var(--text);
+        text-align: center;
+        padding: 24px 0;
+      }
+
+      footer {
+        padding: 16px 16px 0;
+        text-align: center;
+        font-size: 11px;
+        color: var(--text-dim);
+        line-height: 1.7;
+      }
+      footer a {
+        color: var(--text);
+      }
+
+      @media (max-width: 600px) {
+        header h1 {
+          font-size: 1.4em;
+        }
+        main {
+          padding: 0 12px;
+        }
+        .stats {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .stat.highlight {
+          grid-column: span 1;
+        }
+        .tabs input[type="search"] {
+          margin-left: 0;
+          width: 100%;
+        }
+        .user-grid {
+          grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+          gap: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>Mutual Checker for AniList</h1>
+        <p>See who doesn't follow you back, and who you don't follow back.</p>
+      </header>
+
+      <main>
+        <form id="searchForm" class="card search-form">
+          <label for="usernameInput">Enter AniList Username:</label>
+          <input type="text" id="usernameInput" placeholder="Username" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+          <button type="submit" id="checkButton">Check</button>
+          <button type="button" id="stopButton" class="secondary" hidden>Stop</button>
+          <span class="auto-save-text">Results save automatically!</span>
+        </form>
+
+        <div id="progressArea" class="card progress-area" hidden>
+          <progress id="progressBar" max="1" value="0"></progress>
+          <div id="progressLabel">Loading...</div>
+          <div id="progressEstimate"></div>
+          <div class="note">AniList allows about 30 requests a minute right now, so big lists take a little while. Results are saved, so you only wait the first time.</div>
+        </div>
+
+        <div id="errorBox" class="card error" role="alert" hidden></div>
+
+        <section id="results" hidden>
+          <div class="card">
+            <div class="profile">
+              <img id="profileAvatar" alt="" />
+              <div class="who">
+                <a id="profileName" class="name" target="_blank" rel="noopener"></a>
+                <div class="updated"><span id="updatedText"></span></div>
+              </div>
+              <button type="button" id="refreshButton" class="secondary" title="Download both lists again">Refresh</button>
+            </div>
+            <div class="stats">
+              <div class="stat"><div class="value" id="statFollowing">0</div><div class="label">Following</div></div>
+              <div class="stat"><div class="value" id="statFollowers">0</div><div class="label">Followers</div></div>
+              <div class="stat"><div class="value" id="statMutual">0</div><div class="label">Mutual</div></div>
+              <div class="stat highlight"><div class="value" id="statNotBack">0</div><div class="label">Not Following Back</div></div>
+              <div class="stat highlight"><div class="value" id="statFans">0</div><div class="label">Fans</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="tabs" role="tablist">
+              <button type="button" class="tab" role="tab" id="tabNotBack" data-key="notBack" aria-selected="true"
+                title="People you follow who don't follow you back">Not Following Back <span class="count"></span></button>
+              <button type="button" class="tab" role="tab" id="tabFans" data-key="fans" aria-selected="false"
+                title="People who follow you that you don't follow back">Fans <span class="count"></span></button>
+              <input type="search" id="filterInput" placeholder="Filter by name" aria-label="Filter by name" />
+            </div>
+            <div id="userList" role="tabpanel"></div>
+          </div>
+        </section>
+
+        <section id="intro" class="info-grid">
+          <div class="card">
+            <b>How it works</b><br />
+            1. Enter an AniList username (the profile must be public).<br />
+            2. Click Check. Both the Followers and Following lists are downloaded.<br />
+            3. <b>Not Following Back</b> lists people you follow who don't follow you back.<br />
+            4. <b>Fans</b> lists people who follow you that you don't follow back.
+          </div>
+          <div class="card">
+            <b>Good to know</b><br />
+            · No login needed. It only reads public data from the AniList API.<br />
+            · Everything runs in your browser. Nothing is sent anywhere else.<br />
+            · Results save in this browser for 7 days. Use Refresh to check again sooner.<br />
+            · Use AniList a lot? The <a href="mutual-checker-for-anilist.user.js">userscript</a> adds these lists to the Social tab of any profile.
+          </div>
+        </section>
+      </main>
+
+      <footer>
+        Mutual Checker for AniList is a fan-made tool and is not affiliated with, endorsed by, or connected to AniList.
+        Follower data comes from the public AniList API.<br />
+        <a href="https://github.com/Joeytheduck1/AniList-Mutual-Checker">Source on GitHub</a> ·
+        <a href="mutual-checker-for-anilist.user.js">Userscript</a> ·
+        <a href="https://joeytheduck1.github.io/AniManga-Ranker/">AniManga Ranker</a>
+      </footer>
+    </div>
+
+    <script src="mutual-checker-core.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const Core = MutualCheckerCore;
+        const LAST_USER_KEY = "mutualChecker:lastUser";
+
+        const $ = (id) => document.getElementById(id);
+        const els = {
+          form: $("searchForm"),
+          input: $("usernameInput"),
+          check: $("checkButton"),
+          stop: $("stopButton"),
+          progressArea: $("progressArea"),
+          progressBar: $("progressBar"),
+          progressLabel: $("progressLabel"),
+          progressEstimate: $("progressEstimate"),
+          error: $("errorBox"),
+          results: $("results"),
+          intro: $("intro"),
+          avatar: $("profileAvatar"),
+          name: $("profileName"),
+          updated: $("updatedText"),
+          refresh: $("refreshButton"),
+          filter: $("filterInput"),
+          list: $("userList"),
+          tabs: [...document.querySelectorAll(".tab")],
+        };
+
+        const EMPTY = {
+          notBack: "Everyone you follow, follows you back.",
+          fans: "You follow back everyone who follows you.",
+        };
+
+        const state = {
+          data: null,
+          tab: "notBack",
+          controller: null,
+          loading: false,
+        };
+
+        // ---------- Remembered username and shareable links ----------
+
+        function storageGet(key) {
+          try { return localStorage.getItem(key); } catch { return null; }
+        }
+        function storageSet(key, value) {
+          try { localStorage.setItem(key, value); } catch {}
+        }
+
+        function setUrlUser(name) {
+          const url = new URL(location.href);
+          if (name) url.searchParams.set("user", name);
+          else url.searchParams.delete("user");
+          history.replaceState(null, "", url);
+        }
+
+        // ---------- Progress ----------
+
+        // Tracks how far along the download is, to drive the bar and the time estimate.
+        const progress = { followers: null, following: null, phase: null };
+
+        function resetProgress(knownCounts) {
+          progress.followers = { loaded: 0, total: knownCounts?.followers ?? null, done: false };
+          progress.following = { loaded: 0, total: knownCounts?.following ?? null, done: false };
+          progress.phase = "user";
+          els.progressBar.value = 0;
+          els.progressEstimate.textContent = "";
+        }
+
+        function pagesLeft(p) {
+          if (p.done) return 0;
+          if (p.total == null) return null;
+          return Math.max(1, Math.ceil((p.total - p.loaded) / Core.PER_PAGE));
+        }
+
+        function onProgress(event) {
+          if (event.phase === "rateLimit") {
+            els.progressEstimate.textContent = `Paused by AniList's rate limit for ${event.wait} seconds.`;
+            return;
+          }
+          if (event.phase === "followers" || event.phase === "following") {
+            const p = progress[event.phase];
+            p.loaded = event.loaded;
+            if (event.total != null) p.total = event.total;
+            if (event.done) p.done = true;
+            progress.phase = event.phase;
+          }
+          updateProgressDisplay();
+        }
+
+        function updateProgressDisplay() {
+          const f = progress.followers;
+          const g = progress.following;
+          const fraction = (p) => (p.done ? 1 : p.total ? Math.min(1, p.loaded / p.total) : 0);
+          els.progressBar.value = 0.02 + 0.49 * fraction(f) + 0.49 * fraction(g);
+
+          const left = [pagesLeft(f), pagesLeft(g)];
+          const userLookup = progress.phase === "user" ? 1 : 0;
+          if (left.every((n) => n != null)) {
+            const seconds = ((userLookup + left[0] + left[1]) * Core.REQUEST_INTERVAL_MS) / 1000;
+            els.progressEstimate.textContent = seconds > 3 ? `About ${Core.formatDuration(seconds)} left.` : "Almost done...";
+          } else if (left[0] != null && progress.phase === "followers") {
+            const seconds = (left[0] * Core.REQUEST_INTERVAL_MS) / 1000;
+            els.progressEstimate.textContent = `Step 1 of 2: about ${Core.formatDuration(seconds)} left for followers, then following.`;
+          } else if (progress.phase === "user") {
+            els.progressEstimate.textContent = "";
+          }
+        }
+
+        // ---------- Checking ----------
+
+        async function check(username, force) {
+          username = username.trim();
+          if (!username || state.loading) return;
+
+          hideError();
+          storageSet(LAST_USER_KEY, username);
+          setUrlUser(username);
+
+          const previous = Core.readCache(username) || (state.data && sameUser(state.data, username) ? state.data : null);
+          state.controller = new AbortController();
+          state.loading = true;
+          setLoadingUi(true);
+          resetProgress(force && previous ? previous.counts : null);
+          els.progressLabel.textContent = "Loading...";
+
+          try {
+            const data = await Core.load(username, {
+              force,
+              signal: state.controller.signal,
+              onStatus: (text) => { els.progressLabel.textContent = text; },
+              onProgress,
+            });
+            state.data = data;
+            showResults(data);
+          } catch (error) {
+            if (error.name === "AbortError") {
+              if (!state.data || !sameUser(state.data, username)) els.results.hidden = true;
+              showError("Stopped. Nothing was saved, so the next check starts from the beginning.");
+            } else {
+              showError(error.message || "Something went wrong.");
+            }
+          } finally {
+            state.loading = false;
+            state.controller = null;
+            setLoadingUi(false);
+          }
+        }
+
+        function sameUser(data, username) {
+          return data.user?.name?.toLowerCase() === username.toLowerCase();
+        }
+
+        function setLoadingUi(loading) {
+          els.check.disabled = loading;
+          els.input.readOnly = loading;
+          els.stop.hidden = !loading;
+          els.refresh.disabled = loading;
+          els.progressArea.hidden = !loading;
+          if (loading) els.intro.hidden = true;
+          else if (els.results.hidden) els.intro.hidden = false;
+        }
+
+        function showError(message) {
+          els.error.textContent = message;
+          els.error.hidden = false;
+          if (els.results.hidden) els.intro.hidden = false;
+        }
+
+        function hideError() {
+          els.error.hidden = true;
+        }
+
+        // ---------- Results ----------
+
+        function showResults(data) {
+          const user = data.user || {};
+          els.intro.hidden = true;
+          els.results.hidden = false;
+          els.avatar.src = user.avatar || "";
+          els.avatar.hidden = !user.avatar;
+          els.name.textContent = user.name || "";
+          els.name.href = user.url || Core.profileUrl(user.name || "");
+          updateAge();
+
+          const c = data.counts;
+          $("statFollowing").textContent = c.following.toLocaleString();
+          $("statFollowers").textContent = c.followers.toLocaleString();
+          $("statMutual").textContent = (c.mutual ?? c.following - data.notBack.length).toLocaleString();
+          $("statNotBack").textContent = data.notBack.length.toLocaleString();
+          $("statFans").textContent = data.fans.length.toLocaleString();
+          for (const tab of els.tabs) {
+            tab.querySelector(".count").textContent = `(${data[tab.dataset.key].length})`;
+          }
+          renderList();
+        }
+
+        function updateAge() {
+          if (!state.data) return;
+          const age = Core.formatAge(state.data.time);
+          els.updated.textContent = age === "just now" ? "Updated just now" : `Saved results from ${age}`;
+        }
+
+        function renderList() {
+          const data = state.data;
+          if (!data) return;
+          for (const tab of els.tabs) tab.setAttribute("aria-selected", String(tab.dataset.key === state.tab));
+
+          const all = data[state.tab];
+          const query = els.filter.value.trim().toLowerCase();
+          const users = query ? all.filter((u) => u.name.toLowerCase().includes(query)) : all;
+
+          if (!all.length || !users.length) {
+            const empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = all.length ? "No names match that filter." : EMPTY[state.tab];
+            els.list.replaceChildren(empty);
+            return;
+          }
+
+          const grid = document.createElement("div");
+          grid.className = "user-grid";
+          for (const user of users) {
+            const a = document.createElement("a");
+            a.className = "user-card";
+            a.href = Core.profileUrl(user.name);
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.title = user.name;
+            const img = document.createElement("img");
+            img.loading = "lazy";
+            img.alt = "";
+            img.addEventListener("error", () => { img.style.visibility = "hidden"; });
+            if (user.avatar) img.src = user.avatar;
+            const name = document.createElement("span");
+            name.textContent = user.name;
+            a.append(img, name);
+            grid.append(a);
+          }
+          els.list.replaceChildren(grid);
+        }
+
+        // ---------- Events ----------
+
+        els.form.addEventListener("submit", (event) => {
+          event.preventDefault();
+          check(els.input.value, false);
+        });
+        els.stop.addEventListener("click", () => state.controller?.abort());
+        els.refresh.addEventListener("click", () => {
+          if (state.data?.user?.name) {
+            els.input.value = state.data.user.name;
+            check(state.data.user.name, true);
+          }
+        });
+        for (const tab of els.tabs) {
+          tab.addEventListener("click", () => {
+            state.tab = tab.dataset.key;
+            renderList();
+          });
+        }
+        els.filter.addEventListener("input", renderList);
+        setInterval(updateAge, 60000);
+
+        // ---------- Start ----------
+
+        // A ?user= link checks that user straight away (saved results show instantly).
+        // Otherwise the last username is filled in and its saved results are shown, if any.
+        const linked = new URL(location.href).searchParams.get("user");
+        const initial = linked || storageGet(LAST_USER_KEY) || "";
+        els.input.value = initial;
+        if (initial) {
+          const saved = Core.readCache(initial);
+          if (saved) {
+            state.data = saved;
+            showResults(saved);
+          } else if (linked) {
+            check(linked, false);
+          }
+        }
+      })();
+    </script>
+  </body>
+</html>
