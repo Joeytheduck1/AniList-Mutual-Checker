@@ -20,7 +20,7 @@ test("website checks a user, shows both lists and remembers the result", { timeo
     const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const api = createApi();
+    const api = createApi({ hidden: 18 }); // like Joey's profile: 18 accounts counted but not listed
     await page.route("https://graphql.anilist.co/**", async (route) => {
       const { status, json } = api.handle(JSON.parse(route.request().postData()));
       await route.fulfill({ status, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify(json) });
@@ -40,7 +40,9 @@ test("website checks a user, shows both lists and remembers the result", { timeo
     await page.waitForSelector("#results:not([hidden])", { timeout: 60000 });
     assert.strictEqual(await page.textContent("#statNotBack"), "2");
     assert.strictEqual(await page.textContent("#statFans"), "5");
-    assert.strictEqual(await page.textContent("#statMutual"), "118");
+    assert.strictEqual(await page.textContent("#statFollowing"), "138");
+    assert.strictEqual(await page.textContent("#statFollowers"), "141");
+    assert.strictEqual(await page.textContent("#statMutual"), "136");
     assert.strictEqual(await page.locator("#userList .user-card").count(), 2);
     assert.strictEqual(await page.getAttribute("#userList .user-card", "href"), "https://anilist.co/user/user0002/");
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "results.png"), fullPage: true });

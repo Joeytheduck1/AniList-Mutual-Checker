@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Mutual Checker for AniList (Social Tab)
 // @namespace    anilist-mutual-checker
-// @version      2.4.1
+// @version      2.4.2
 // @description  Adds "Not Following Back" and "Fans" to the Social tab of AniList profiles. Not affiliated with AniList.
 // @homepageURL  https://joeytheduck1.github.io/AniList-Mutual-Checker/
 // @supportURL   https://github.com/Joeytheduck1/AniList-Mutual-Checker/issues
 // @updateURL    https://joeytheduck1.github.io/AniList-Mutual-Checker/mutual-checker-for-anilist.user.js
 // @downloadURL  https://joeytheduck1.github.io/AniList-Mutual-Checker/mutual-checker-for-anilist.user.js
-// @require      https://joeytheduck1.github.io/AniList-Mutual-Checker/mutual-checker-core.js?v=2.4.1
+// @require      https://joeytheduck1.github.io/AniList-Mutual-Checker/mutual-checker-core.js?v=2.4.2
 // @match        https://anilist.co/*
 // @grant        none
 // @run-at       document-idle

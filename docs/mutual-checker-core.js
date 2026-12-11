@@ -13,7 +13,7 @@
 var MutualCheckerCore = (function () {
   "use strict";
 
-  const VERSION = "1.0.1";
+  const VERSION = "1.0.2";
   const API_URL = "https://graphql.anilist.co";
   const REQUEST_INTERVAL_MS = 2100; // AniList is currently limited to 30 requests a minute (90 normally)
   const PER_PAGE = 50; // the most AniList allows
@@ -146,21 +146,25 @@ var MutualCheckerCore = (function () {
     const users = [];
     let page = 1;
     let expected = total || null;
+    let apiTotal = null;
     while (true) {
       e.onStatus(`Loading ${type}... ${users.length}${expected ? ` / ${expected}` : ""}`);
       e.onProgress({ phase: type, loaded: users.length, total: expected, page });
       const data = await runQuery(query, { userId, page }, options);
       users.push(...data.Page[type]);
-      // pageInfo.total is unreliable, so it's only used as a hint for the progress display.
-      if (!expected) {
+      // pageInfo.total is the same number AniList's sidebar shows. It includes accounts the
+      // list itself leaves out (deleted or banned ones, for example), so it can be higher.
+      if (page === 1) {
         const hint = data.Page.pageInfo.total;
-        if (Number.isFinite(hint) && hint >= users.length) expected = hint;
+        if (Number.isFinite(hint) && hint >= users.length) apiTotal = hint;
+        if (!expected) expected = apiTotal;
       }
       if (!data.Page.pageInfo.hasNextPage) break;
       page++;
       await e.sleep(e.interval, e.signal);
     }
     e.onProgress({ phase: type, loaded: users.length, total: users.length, page, done: true });
+    users.apiTotal = apiTotal != null && apiTotal >= users.length ? apiTotal : users.length;
     return users;
   }
 
@@ -280,9 +284,10 @@ var MutualCheckerCore = (function () {
       const following = await getConnections(user.id, "following", totals.following, options);
 
       const entry = { time: e.now(), user, ...compare(followers, following) };
-      if (totals.followers != null && totals.following != null) {
-        entry.anilistCounts = { followers: totals.followers, following: totals.following };
-      }
+      // AniList's own totals: from the sidebar when the userscript passes them, otherwise from the API.
+      entry.anilistCounts = totals.followers != null && totals.following != null
+        ? { followers: totals.followers, following: totals.following }
+        : { followers: followers.apiTotal, following: following.apiTotal };
       writeCache(username, entry, options);
       if (user.name && cacheKey(user.name) !== key) writeCache(user.name, entry, options);
       return entry;

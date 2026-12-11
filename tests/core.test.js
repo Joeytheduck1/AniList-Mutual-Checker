@@ -134,3 +134,10 @@ test("saved results match AniList's sidebar counts even when the API returns few
   // A real change in the sidebar still triggers a new download
   assert.strictEqual(Core.readCache("hidden18", { followers: 142, following: 138 }, o), null);
 });
+
+test("AniList's own totals are saved when the API hides some accounts", async () => {
+  const api = createApi({ username: "Hides", hidden: 18 });
+  const data = await Core.load("hides", options({ fetch: api.fetch }));
+  assert.deepStrictEqual(data.counts, { followers: 123, following: 120, mutual: 118 });
+  assert.deepStrictEqual(data.anilistCounts, { followers: 141, following: 138 });
+});
