@@ -203,6 +203,10 @@
         gap: 10px;
         margin-top: 14px;
       }
+      .stats-note {
+        margin-top: 10px;
+        text-align: center;
+      }
       .stat {
         background: var(--panel-raised);
         border-radius: 6px;
@@ -361,6 +365,10 @@
               <div class="stat"><div class="value" id="statMutual">0</div><div class="label">Mutual</div></div>
               <div class="stat highlight"><div class="value" id="statNotBack">0</div><div class="label">Not Following Back</div></div>
               <div class="stat highlight"><div class="value" id="statFans">0</div><div class="label">Fans</div></div>
+            </div>
+            <div class="note stats-note">
+              Without a login, AniList's API leaves out some accounts, such as private profiles.
+              They aren't counted or listed here, so these totals can be lower than the ones on the AniList profile.
             </div>
           </div>
 
@@ -589,8 +597,7 @@
           els.name.href = user.url || Core.profileUrl(user.name || "");
           updateAge();
 
-          // Show AniList's own totals (the same as the profile's sidebar). The API leaves some
-          // accounts out of the lists, such as deleted or banned ones, so the lists can be shorter.
+          // Totals reported by the API, or the downloaded list lengths if those are higher.
           const shown = data.anilistCounts || data.counts;
           const following = Math.max(shown.following, data.counts.following);
           const followers = Math.max(shown.followers, data.counts.followers);

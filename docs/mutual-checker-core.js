@@ -152,8 +152,9 @@ var MutualCheckerCore = (function () {
       e.onProgress({ phase: type, loaded: users.length, total: expected, page });
       const data = await runQuery(query, { userId, page }, options);
       users.push(...data.Page[type]);
-      // pageInfo.total is the same number AniList's sidebar shows. It includes accounts the
-      // list itself leaves out (deleted or banned ones, for example), so it can be higher.
+      // pageInfo.total is used as the expected count for progress. Without a login it leaves out
+      // the same accounts the list does (private profiles, for example), so it can be lower than
+      // AniList's sidebar.
       if (page === 1) {
         const hint = data.Page.pageInfo.total;
         if (Number.isFinite(hint) && hint >= users.length) apiTotal = hint;
