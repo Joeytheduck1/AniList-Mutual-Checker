@@ -120,3 +120,17 @@ test("helpers", () => {
   assert.strictEqual(Core.formatAge(0, 3 * 86400000), "3 days ago");
   assert.deepStrictEqual(Core.countsFromTotals({ following: 612, followers: 605, mutual: 605 }), { notBack: 7, fans: 0 });
 });
+
+test("saved results match AniList's sidebar counts even when the API returns fewer accounts", async () => {
+  // The API returns 120 following / 123 followers, but the sidebar says 138 / 141.
+  const api = createApi({ username: "Hidden18" });
+  const o = options({ fetch: api.fetch, totals: { followers: 141, following: 138, mutual: 136 } });
+  const data = await Core.load("hidden18", o);
+  assert.deepStrictEqual(data.anilistCounts, { followers: 141, following: 138 });
+  assert.strictEqual(api.calls.length, 7);
+  const again = await Core.load("hidden18", o);
+  assert.strictEqual(again.fromCache, true);
+  assert.strictEqual(api.calls.length, 7);
+  // A real change in the sidebar still triggers a new download
+  assert.strictEqual(Core.readCache("hidden18", { followers: 142, following: 138 }, o), null);
+});
