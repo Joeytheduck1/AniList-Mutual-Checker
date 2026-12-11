@@ -13,7 +13,7 @@
 var MutualCheckerCore = (function () {
   "use strict";
 
-  const VERSION = "1.0.0";
+  const VERSION = "1.0.1";
   const API_URL = "https://graphql.anilist.co";
   const REQUEST_INTERVAL_MS = 2100; // AniList is currently limited to 30 requests a minute (90 normally)
   const PER_PAGE = 50; // the most AniList allows
@@ -199,7 +199,9 @@ var MutualCheckerCore = (function () {
   const cacheKey = (username) => username.trim().toLowerCase();
 
   // Saved results are valid for up to CACHE_DAYS. If counts are given (the userscript reads them
-  // from AniList's sidebar), they also have to match the counts at download time.
+  // from AniList's sidebar), they also have to match the sidebar counts at download time.
+  // The API leaves out some accounts that the sidebar still counts (deleted or banned ones, for
+  // example), so the sidebar counts are saved separately from the downloaded list lengths.
   function readCache(username, counts, options) {
     const e = env(options);
     const key = cacheKey(username);
@@ -213,8 +215,9 @@ var MutualCheckerCore = (function () {
     }
     if (!entry || !entry.counts || !Array.isArray(entry.notBack) || !Array.isArray(entry.fans)) return null;
     if (e.now() - entry.time > CACHE_DAYS * 86400000) return null;
+    const saved = entry.anilistCounts || entry.counts;
     if (counts && counts.followers != null && counts.following != null &&
-        (counts.followers !== entry.counts.followers || counts.following !== entry.counts.following)) {
+        (counts.followers !== saved.followers || counts.following !== saved.following)) {
       return null;
     }
     return entry;
@@ -277,6 +280,9 @@ var MutualCheckerCore = (function () {
       const following = await getConnections(user.id, "following", totals.following, options);
 
       const entry = { time: e.now(), user, ...compare(followers, following) };
+      if (totals.followers != null && totals.following != null) {
+        entry.anilistCounts = { followers: totals.followers, following: totals.following };
+      }
       writeCache(username, entry, options);
       if (user.name && cacheKey(user.name) !== key) writeCache(user.name, entry, options);
       return entry;

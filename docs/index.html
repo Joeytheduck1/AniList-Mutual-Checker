@@ -203,6 +203,10 @@
         gap: 10px;
         margin-top: 14px;
       }
+      .stats-note {
+        margin-top: 10px;
+        text-align: center;
+      }
       .stat {
         background: var(--panel-raised);
         border-radius: 6px;
@@ -361,6 +365,10 @@
               <div class="stat"><div class="value" id="statMutual">0</div><div class="label">Mutual</div></div>
               <div class="stat highlight"><div class="value" id="statNotBack">0</div><div class="label">Not Following Back</div></div>
               <div class="stat highlight"><div class="value" id="statFans">0</div><div class="label">Fans</div></div>
+            </div>
+            <div class="note stats-note">
+              These totals only count accounts that AniList's API returns. Some accounts, such as deleted or banned ones,
+              are left out, so the totals can be a little lower than the ones on the AniList profile.
             </div>
           </div>
 
