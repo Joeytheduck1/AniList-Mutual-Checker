@@ -12,7 +12,8 @@ function makeUser(id) {
 }
 
 // Default: following 2..121 (120), followers 4..126 (123). Not following back: 2,3. Fans: 122..126.
-function createApi({ following = range(2, 121), followers = range(4, 126), username = "Tester", privateUser = false } = {}) {
+// hidden: extra accounts counted in pageInfo.total (like AniList's sidebar) but left out of the lists.
+function createApi({ following = range(2, 121), followers = range(4, 126), username = "Tester", privateUser = false, hidden = 0 } = {}) {
   const calls = [];
   const lists = { following, followers };
 
@@ -31,7 +32,7 @@ function createApi({ following = range(2, 121), followers = range(4, 126), usern
     const slice = ids.slice((page - 1) * 50, page * 50);
     return {
       status: 200,
-      json: { data: { Page: { pageInfo: { hasNextPage: page * 50 < ids.length, total: ids.length }, [type]: slice.map(makeUser) } } },
+      json: { data: { Page: { pageInfo: { hasNextPage: page * 50 < ids.length, total: ids.length + hidden }, [type]: slice.map(makeUser) } } },
     };
   }
 
